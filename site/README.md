@@ -34,6 +34,20 @@ npm run dev      # http://localhost:3000
 npm run build    # 静态导出到 out/
 ```
 
+## 界面：Tailwind CSS v4 + shadcn/ui
+
+样式走 Tailwind（`app/globals.css` 里 `@import "tailwindcss"`，PostCSS 插件
+`@tailwindcss/postcss`），组件用 shadcn/ui（`components/ui/`，Radix  primitives +
+`class-variance-authority`，图标 `lucide-react`）。主题是固定深色、金色主色
+`#f5c518`，token 在 `globals.css` 的 `:root` 与 `@theme inline` 里定义；
+`components.json` 是 shadcn 配置，`lib/utils.ts` 是 `cn()`。
+
+用到的组件：Button（分类、翻页、选集、回到顶部）、Badge（类型、集数徽标）、
+Input（搜索，带清空按钮）、Select（排序，移动端不跟分类一起滚走）、Skeleton
+（目录骨架）、Progress（继续观看进度条）、Separator（详情页分隔）、Card
+（备用）。新增组件优先用 `npx shadcn@latest add <名字>`，不要手写原生
+class 拼样式。
+
 ## 在线播放（不下载、不存视频）
 
 详情页点一集就直接播，播放器地址是本站同源的 `/api/stream?id=<id>&ep=<集号>`。

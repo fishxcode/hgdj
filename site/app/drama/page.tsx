@@ -3,6 +3,13 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
+  ArrowLeft,
+  ExternalLink,
+  Loader2,
+  Play,
+  SkipForward,
+} from 'lucide-react';
+import {
   coverThumb,
   coverUrl,
   epLabel,
@@ -18,6 +25,10 @@ import {
   recordPlay,
   saveProgress,
 } from '../lib/history';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
 
 function DetailInner() {
   const params = useSearchParams();
@@ -67,6 +78,7 @@ function DetailInner() {
     fetchDetail(id)
       .then(setDetail)
       .catch(() => setDetail(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   async function play(n: number, it?: DramaItem) {
@@ -158,18 +170,38 @@ function DetailInner() {
 
   if (missing) {
     return (
-      <main className="page">
-        <p className="notice">没有找到这部剧，可能已下架。</p>
-        <p className="notice">
-          <a href="/">← 回首页</a>
-        </p>
+      <main className="mx-auto max-w-[1280px] px-4 pb-12 max-sm:px-3">
+        <div className="flex flex-col items-center gap-4 py-20 text-center">
+          <p className="text-sm text-muted-foreground">
+            没有找到这部剧，可能已下架。
+          </p>
+          <Button variant="outline" asChild>
+            <a href="/">
+              <ArrowLeft className="size-4" />
+              回首页
+            </a>
+          </Button>
+        </div>
       </main>
     );
   }
+
   if (!item) {
     return (
-      <main className="page">
-        <p className="notice">正在加载…</p>
+      <main className="mx-auto max-w-[1280px] px-4 pb-12 max-sm:px-3">
+        <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" />
+          正在加载…
+        </div>
+        <div className="mt-5 flex gap-6 max-sm:gap-3.5">
+          <Skeleton className="aspect-[3/4] w-[220px] shrink-0 rounded-xl max-sm:w-[110px]" />
+          <div className="min-w-0 flex-1 space-y-3 pt-1">
+            <Skeleton className="h-7 w-3/5" />
+            <Skeleton className="h-4 w-2/5" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-4/5" />
+          </div>
+        </div>
       </main>
     );
   }
@@ -186,17 +218,24 @@ function DetailInner() {
   if (detail?.director) meta.push(`导演 ${detail.director}`);
 
   return (
-    <main className="page">
-      <p className="back">
-        <a href="/">← 回首页</a>
-      </p>
-      <div className="detail">
-        <div className="detail-poster">
+    <main className="mx-auto max-w-[1280px] px-4 pb-12 max-sm:px-3">
+      <div className="pt-4">
+        <Button variant="ghost" size="sm" asChild className="text-primary">
+          <a href="/">
+            <ArrowLeft className="size-4" />
+            回首页
+          </a>
+        </Button>
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-6 max-sm:flex-nowrap max-sm:gap-3.5">
+        <div className="aspect-[3/4] w-[220px] shrink-0 overflow-hidden rounded-xl bg-muted shadow-lg max-sm:w-[110px] max-sm:rounded-lg">
           {item.pic ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={coverThumb(item.pic)}
               alt={item.name}
+              className="h-full w-full object-cover"
               onError={(e) => {
                 const img = e.target as HTMLImageElement;
                 if (!img.dataset.fb) {
@@ -209,45 +248,73 @@ function DetailInner() {
             />
           ) : null}
         </div>
-        <div className="detail-body">
-          <h1 className="detail-title">{item.name}</h1>
-          <div className="tags">
-            <span className="tag gold">{item.type_name}</span>
-            {item.remark && <span className="tag">{item.remark}</span>}
-            <span className="tag">{epLabel(item.episodes)}</span>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[26px] font-bold leading-tight max-sm:text-[19px]">
+            {item.name}
+          </h1>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Badge>{item.type_name}</Badge>
+            {item.remark && <Badge variant="secondary">{item.remark}</Badge>}
+            <Badge variant="secondary">{epLabel(item.episodes)}</Badge>
           </div>
-          {meta.length > 0 && <p className="detail-meta">{meta.join(' · ')}</p>}
-          <p className="detail-desc">
+          {meta.length > 0 && (
+            <p className="mt-3 text-[13px] leading-7 text-muted-foreground">
+              {meta.join(' · ')}
+            </p>
+          )}
+          <p className="mt-2 text-sm leading-7 text-foreground/85">
             {detail?.synopsis || '暂无简介。'}
           </p>
-          <div className="detail-acts">
-            <a
-              className="btn gold"
-              href="https://www.hgdj.bot/pc/index.t429.html#tgWebAppPlatform=web"
-              target="_blank"
-              rel="noreferrer"
-            >
-              去原站观看
-            </a>
-            <span className="acts-note">播不了时可去原站观看</span>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <Button asChild>
+              <a
+                href="https://www.hgdj.bot/pc/index.t429.html#tgWebAppPlatform=web"
+                target="_blank"
+                rel="noreferrer"
+              >
+                去原站观看
+                <ExternalLink className="size-4" />
+              </a>
+            </Button>
+            <span className="text-xs text-muted-foreground">
+              播不了时可去原站观看
+            </span>
           </div>
         </div>
       </div>
 
-      <section className="eps-sec">
-        <h2 className="sec-title">
-          在线播放 <span className="sec-sub">点一集直接看，直连官方资源</span>
+      <Separator className="my-8" />
+
+      <section>
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <Play className="size-4 text-primary" />
+          在线播放
+          <span className="text-[13px] font-normal text-muted-foreground">
+            点一集直接看，直连官方资源
+          </span>
         </h2>
-        {playBusy && <p className="notice">正在加载第{playing}集…</p>}
-        {playErr && <p className="play-err">{playErr}</p>}
-        {retryNote && !playErr && <p className="notice">{retryNote}</p>}
+        {playBusy && (
+          <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" />
+            正在加载第{playing}集…
+          </p>
+        )}
+        {playErr && (
+          <p className="mt-4 text-[13px] text-destructive">{playErr}</p>
+        )}
+        {retryNote && !playErr && (
+          <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" />
+            {retryNote}
+          </p>
+        )}
         {playUrl && (
-          <div className="player-wrap">
+          <div className="mb-6 mt-4">
             {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
             <video
               ref={videoRef}
               key={playUrl + '#' + reloadKey}
-              className="player"
+              className="block max-h-[70vh] w-full rounded-xl bg-black ring-1 ring-border"
               src={playUrl}
               controls
               autoPlay
@@ -265,48 +332,57 @@ function DetailInner() {
               }}
               onError={onVideoError}
             />
-            <p className="player-note">
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               正在播放第{playing}集 · 在线直连官方资源，本站不下载、不存储视频
               {playing > 0 && playing < item.episodes && (
-                <button
-                  className="next-btn"
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="ml-2 rounded-full border-primary/60 text-primary hover:bg-primary/10 hover:text-primary"
                   onClick={() => play(playing + 1)}
                 >
-                  下一集 →
-                </button>
+                  下一集
+                  <SkipForward className="size-3.5" />
+                </Button>
               )}
             </p>
-            {resumeNote && <p className="resume-note">{resumeNote}</p>}
+            {resumeNote && (
+              <p className="mt-1.5 text-xs text-primary">{resumeNote}</p>
+            )}
           </div>
         )}
-        <h2 className="sec-title">
-          选集 <span className="sec-sub">共 {eps.length} 集</span>
+        <h2 className="text-lg font-semibold">
+          选集
+          <span className="ml-2 text-[13px] font-normal text-muted-foreground">
+            共 {eps.length} 集
+          </span>
         </h2>
         {eps.length ? (
-          <div className="eps-grid">
+          <div className="mt-3.5 grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-2.5 max-sm:grid-cols-[repeat(auto-fill,minmax(64px,1fr))] max-sm:gap-2">
             {eps.map((name, i) => {
               const n = i + 1;
-              const cls = [
-                'ep',
-                playing === n ? 'on' : '',
-                watched.has(n) && playing !== n ? 'watched' : '',
-              ]
-                .filter(Boolean)
-                .join(' ');
+              const isPlaying = playing === n;
+              const isWatched = watched.has(n) && !isPlaying;
               return (
-                <button
+                <Button
                   key={i}
-                  className={cls}
+                  variant={isPlaying ? 'default' : 'outline'}
                   title={name}
                   onClick={() => play(n)}
+                  className="relative min-h-11"
                 >
                   第{n}集
-                </button>
+                  {isWatched && (
+                    <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" />
+                  )}
+                </Button>
               );
             })}
           </div>
         ) : (
-          <p className="notice">暂无分集信息。</p>
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            暂无分集信息。
+          </p>
         )}
       </section>
     </main>

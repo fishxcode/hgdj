@@ -10,6 +10,13 @@
     Content-Encoding: gzip，浏览器拿到后自动解压，内容完全一致。
     （实测：catalog.json 401KB -> gzip 51KB；最大的 JS 219KB -> gzip 约 65KB）
 
+断点续传（2026-12-06 加）：
+  - 上传进度记在同目录的 deploy_state.json（{路径: {sha, size}}）。
+  - 每传完一个文件就更新一次，内容不变的文件下次直接跳过（按 sha/size
+    比对），只传新增/改动过的文件；中途断了重跑即可续上。
+  - 传完后按当前文件清单组装 files 列表再建部署，已删的文件不会残留。
+  - 想全量重传：python3 deploy_vercel.py --fresh
+
 流程：
   1. 遍历 out/，逐个 upload_file（小文件原样传，大文件 gzip 后传）；
   2. 生成 vercel.json（给 gzip 过的路径加 Content-Encoding 头），一起上传；
@@ -17,7 +24,7 @@
   4. 轮询 get_deployment 直到 READY，打印预览地址。
 
 用法：
-  python3 deploy_vercel.py
+  python3 deploy_vercel.py [--fresh]
 """
 import base64
 import gzip
@@ -32,7 +39,9 @@ VERCEL = '/opt/hatch/bin/vercel'
 TEAM_SLUG = 'fishxcodes-projects'
 PROJECT_ID = 'prj_R8F2noCt8h4Zj5ZB8FnZ8kBDXCry'
 PROJECT_NAME = 'hgdj-site'
-OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR = os.path.join(BASE_DIR, 'out')
+STATE_PATH = os.path.join(BASE_DIR, 'deploy_state.json')
 
 # base64 超过这个值就改走 gzip（留余量，单参数上限约 128KB）
 B64_LIMIT = 110000
@@ -66,6 +75,22 @@ def sha1(b):
     return hashlib.sha1(b).hexdigest()
 
 
+def load_state():
+    try:
+        with open(STATE_PATH, 'r', encoding='utf-8') as f:
+            st = json.load(f)
+        return st if isinstance(st, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_state(state):
+    tmp = STATE_PATH + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(state, f, ensure_ascii=False, sort_keys=True)
+    os.replace(tmp, STATE_PATH)
+
+
 def upload_one(rel_path, data):
     """上传一个文件，返回 (sha1, size)。"""
     b64 = base64.b64encode(data).decode('ascii')
@@ -80,6 +105,13 @@ def upload_one(rel_path, data):
 
 
 def main():
+    fresh = '--fresh' in sys.argv
+    state = {} if fresh else load_state()
+    if fresh:
+        log('全量重传（--fresh），忽略旧的上传记录')
+    elif state:
+        log('断点续传：已有 %d 个文件的上传记录' % len(state))
+
     # 收集文件：跳过测量用的 .gz 产物，catalog.json 用 gzip 后的字节部署
     jobs = []  # (rel_path, data_bytes, gzipped?)
     for root, _dirs, files in os.walk(OUT_DIR):
@@ -118,7 +150,7 @@ def main():
     jobs.append(('vercel.json', vercel_json, False))
 
     # 播放代理函数（不在 out/ 里，单独加进来；部署后就是 /api/*）
-    api_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'api')
+    api_dir = os.path.join(BASE_DIR, 'api')
     for fn in sorted(os.listdir(api_dir)):
         if fn.endswith('.js'):
             with open(os.path.join(api_dir, fn), 'rb') as f:
@@ -127,12 +159,23 @@ def main():
         % ', '.join(fn for fn in sorted(os.listdir(api_dir))
                     if fn.endswith('.js')))
 
-    # 逐个上传
+    # 逐个上传（内容没变的直接用旧记录，跳过）
     files = []
+    skipped = 0
     for i, (rel, data, _gz) in enumerate(jobs, 1):
+        s, size = sha1(data), len(data)
+        old = state.get(rel)
+        if old and old.get('sha') == s and old.get('size') == size:
+            files.append({'file': rel, 'sha': s, 'size': size})
+            skipped += 1
+            continue
         s, size = upload_one(rel, data)
         files.append({'file': rel, 'sha': s, 'size': size})
+        state[rel] = {'sha': s, 'size': size}
+        save_state(state)
         log('  [%d/%d] 已上传 %s (%d 字节)' % (i, len(jobs), rel, size))
+    if skipped:
+        log('跳过未改动的 %d 个文件（用旧的上传记录）' % skipped)
 
     # 创建部署（不写 target，默认就是 preview）
     body = {'name': PROJECT_NAME, 'project': PROJECT_ID, 'files': files}
@@ -164,14 +207,14 @@ def main():
         if not isinstance(cur, dict):
             log('  状态查询返回：%s' % str(cur)[:300])
             continue
-        state = cur.get('readyState')
-        log('  状态：%s' % state)
-        if state == 'READY':
+        state_name = cur.get('readyState')
+        log('  状态：%s' % state_name)
+        if state_name == 'READY':
             u = cur.get('url') or url
             log('上线：https://%s' % u)
             print('PREVIEW_URL=https://%s' % u)
             return
-        if state in ('ERROR', 'CANCELED'):
+        if state_name in ('ERROR', 'CANCELED'):
             log('部署失败：%s' % json.dumps(cur, ensure_ascii=False)[:1000])
             sys.exit(1)
     log('轮询超时，请到 Vercel 后台查看部署状态')
