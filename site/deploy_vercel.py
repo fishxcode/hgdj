@@ -138,7 +138,10 @@ def main():
             else:
                 jobs.append((rel, raw, False))
 
-    # 生成 vercel.json：给 gzip 过的路径加 Content-Encoding 头
+    # 生成 vercel.json：
+    #  - gzip 过的路径加 Content-Encoding 头（浏览器自动解压）；
+    #  - 数据文件（目录/详情）加缓存头：1 小时强缓存，过期后后台刷新 1 天，
+    #    重复访问不用每次重新下 400KB 的目录。HTML 不缓存，部署后立即生效。
     headers = []
     for rel, _data, gzipped in jobs:
         if gzipped:
@@ -146,6 +149,16 @@ def main():
                 'source': '/' + rel,
                 'headers': [{'key': 'Content-Encoding', 'value': 'gzip'}],
             })
+    headers.append({
+        'source': '/data/catalog.json',
+        'headers': [{'key': 'Cache-Control',
+                     'value': 'public, max-age=3600, stale-while-revalidate=86400'}],
+    })
+    headers.append({
+        'source': '/data/details/:path*',
+        'headers': [{'key': 'Cache-Control',
+                     'value': 'public, max-age=3600, stale-while-revalidate=86400'}],
+    })
     vercel_json = json.dumps({'headers': headers}, ensure_ascii=False).encode('utf-8')
     jobs.append(('vercel.json', vercel_json, False))
 

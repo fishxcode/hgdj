@@ -91,10 +91,19 @@ curl 能下（不执行 CORP）。经本站同源转发后，CORP 不再拦截�
   地址省掉 `/cov/<N>.jpg` 那次慢 302；少数只有 1440 版的，加载失败时
   onError 回落到原图。原图是 1080x1440 约 250KB，卡片只显示约 150px 宽，
   用大图纯属浪费。
+- 封面加载体验（`components/cover-image.tsx`）：加载时是脉冲占位而不是
+  静止灰块，解码完淡入；首屏前 8 张优先加载（`fetchPriority: high`），
+  其余懒加载；两版都失败才显示首字。
 - 每页 24 张卡片（之前 60 张，一次要等 60 张慢图）；目录加载时先显示
   骨架占位；搜索输入防抖 150ms。
 - 移动端（≤640px）：3 列卡片、搜索独占一行、分类横向滑动不换行、
   详情页海报缩成小图贴在标题旁、选集按钮不小于 44px。
+- Next.js：`reactStrictMode` 开启；`lucide-react` 用
+  `experimental.optimizePackageImports` 只打包用到的图标。
+- Vercel 缓存（`deploy_vercel.py` 生成 vercel.json）：数据文件
+  `/data/catalog.json` 与 `/data/details/*` 强缓存 1 小时、过期后后台
+  刷新 1 天，重复访问不用每次重新下目录；`/_next/static/*` 是带哈希
+  的文件，Vercel 自动给长期不可变缓存；HTML 不缓存，部署后立即生效。
 
 注意：静态托管没有 `/drama` 这种干净路由，所以卡片链接写的是
 `/drama.html?id=<id>`，不要改回 `/drama`（会 404）。

@@ -27,6 +27,7 @@ import {
 } from './lib/history';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { CoverImage } from '@/components/cover-image';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import {
@@ -219,34 +220,19 @@ export default function Home() {
                       href={`/drama.html?id=${h.id}&ep=${h.ep}`}
                       className="relative block aspect-[3/4] overflow-hidden rounded-lg bg-muted"
                     >
-                      <span className="absolute inset-0 flex items-center justify-center text-4xl text-muted-foreground/40">
-                        {h.name.slice(0, 1)}
-                      </span>
-                      {h.pic ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={coverThumb(h.pic)}
-                          alt={h.name}
-                          loading="lazy"
-                          decoding="async"
-                          className="relative h-full w-full object-cover"
-                          onError={(e) => {
-                            const img = e.target as HTMLImageElement;
-                            if (!img.dataset.fb) {
-                              img.dataset.fb = '1';
-                              img.src = coverUrl(h.pic);
-                            } else {
-                              img.style.display = 'none';
-                            }
-                          }}
-                        />
-                      ) : null}
-                      {pct > 0 && (
-                        <Progress
-                          value={pct}
-                          className="absolute bottom-0 left-0 right-0 h-[3px] rounded-none bg-white/25"
-                        />
-                      )}
+                      <CoverImage
+                        pic={h.pic}
+                        name={h.name}
+                        eager
+                        className="absolute inset-0"
+                      >
+                        {pct > 0 && (
+                          <Progress
+                            value={pct}
+                            className="absolute bottom-0 left-0 right-0 h-[3px] rounded-none bg-white/25"
+                          />
+                        )}
+                      </CoverImage>
                     </a>
                     <Button
                       variant="ghost"
@@ -296,32 +282,14 @@ export default function Home() {
         )}
 
         <section className={`${GRID_CLASS} mt-5`}>
-          {view.map((it) => (
+          {view.map((it, idx) => (
             <a key={it.id} href={`/drama.html?id=${it.id}`} className="group block">
-              <span className="relative block aspect-[3/4] overflow-hidden rounded-xl bg-muted">
-                <span className="absolute inset-0 flex items-center justify-center text-4xl text-muted-foreground/40">
-                  {it.name.slice(0, 1)}
-                </span>
-                {it.pic ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={coverThumb(it.pic)}
-                    alt={it.name}
-                    loading="lazy"
-                    decoding="async"
-                    className="relative h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    onError={(e) => {
-                      const img = e.target as HTMLImageElement;
-                      // 720 版不存在时回落到原图（会 302 到 1440 版）
-                      if (!img.dataset.fb) {
-                        img.dataset.fb = '1';
-                        img.src = coverUrl(it.pic);
-                      } else {
-                        img.style.display = 'none';
-                      }
-                    }}
-                  />
-                ) : null}
+              <CoverImage
+                pic={it.pic}
+                name={it.name}
+                eager={idx < 8}
+                className="aspect-[3/4] rounded-xl"
+              >
                 <Badge className="absolute left-2 top-2 border-transparent bg-black/65 text-primary">
                   {it.type_name}
                 </Badge>
@@ -330,7 +298,7 @@ export default function Home() {
                     {epLabel(it.episodes)}
                   </Badge>
                 )}
-              </span>
+              </CoverImage>
               <span className="mt-2 block truncate text-sm transition-colors group-hover:text-primary">
                 {it.name}
               </span>

@@ -27,6 +27,7 @@ import {
 } from '../lib/history';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { CoverImage } from '@/components/cover-image';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -229,25 +230,12 @@ function DetailInner() {
       </div>
 
       <div className="mt-4 flex flex-wrap gap-6 max-sm:flex-nowrap max-sm:gap-3.5">
-        <div className="aspect-[3/4] w-[220px] shrink-0 overflow-hidden rounded-xl bg-muted shadow-lg max-sm:w-[110px] max-sm:rounded-lg">
-          {item.pic ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={coverThumb(item.pic)}
-              alt={item.name}
-              className="h-full w-full object-cover"
-              onError={(e) => {
-                const img = e.target as HTMLImageElement;
-                if (!img.dataset.fb) {
-                  img.dataset.fb = '1';
-                  img.src = coverUrl(item.pic);
-                } else {
-                  img.style.display = 'none';
-                }
-              }}
-            />
-          ) : null}
-        </div>
+        <CoverImage
+          pic={item.pic}
+          name={item.name}
+          eager
+          className="aspect-[3/4] w-[220px] shrink-0 rounded-xl shadow-lg max-sm:w-[110px] max-sm:rounded-lg"
+        />
         <div className="min-w-0 flex-1">
           <h1 className="text-[26px] font-bold leading-tight max-sm:text-[19px]">
             {item.name}
